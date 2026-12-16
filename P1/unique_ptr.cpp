@@ -1,77 +1,108 @@
 #include<iostream>
 using namespace std;
 
+/*
+ Thinking thru the problem. A unique pointer is a pointer that can not be copied at all.
+ For move operations, the pointers swap places and the old one is deleted so that any move
+ is just a simple shifting pointer operation. This means the constructor needs nothing
+ The copy constructor is defined as delete so that the compiler does not create it's own
+ The move constructor also needs to be defined because of rule of 5 and it simply swaps pointers
+ and deletes the old ones and returns *this. 
+
+ So in a move constructor I would set the other pointer to null and set the current one to the other
+ For a move assignment 
+*/
 template <typename T>
-class Unique_Ptr{
+class Unique_Ptr
+{
 private:
     T*ptr;
 public:
-    explicit Unique_Ptr() noexcept: ptr(nullptr) { cout<<"nullptr\n";};
-    explicit Unique_Ptr(T*p) noexcept: ptr(p) {cout<<"constructor called\n";};
 
-    // Copy constructor 
+    // Constructor
+    Unique_Ptr() : ptr(nullptr) {};
+    Unique_Ptr(T*p) : ptr(p) {};
+
+    // Copy constructors
     Unique_Ptr(const Unique_Ptr& other) = delete;
     Unique_Ptr& operator=(const Unique_Ptr& other) = delete;
- 
-    // Move constructor
-    Unique_Ptr(Unique_Ptr&& other) noexcept : ptr(other.ptr) {
-        cout<<"Move called\n";
-        other.ptr = nullptr;
-    }
- 
-    Unique_Ptr& operator=(Unique_Ptr&& other) noexcept // move assignment
-    {
-        cout<<"Move assignment called\n";
-        if(this!= &other){
-            std::swap(ptr, other.ptr);
+
+    // Move constructors
+    Unique_Ptr(Unique_Ptr&& other) noexcept: ptr(other.ptr) 
+    { cout<<"move constructor\n"; other.ptr = nullptr; };
+    Unique_Ptr& operator=(Unique_Ptr&& other) noexcept {
+        cout<<"move assignemnt\n";
+        if(other.ptr != ptr){
             delete ptr;
+            ptr = other.ptr;
+            other.ptr = nullptr;
         }
         return *this;
     };
-    
-    ~Unique_Ptr() {
-        delete ptr;
+
+    T* operator->() {return ptr;};
+    T& operator*() {return *ptr;};
+
+    ~Unique_Ptr(){
         cout<<"deleter called\n";
-    }
+        delete ptr;
+    };
+
+    // The get function is apparently needed to just return the stored raw pointer
+    T* get() const noexcept {return ptr;};
 };
 
+template <typename T, typename... Args>
+Unique_Ptr<T> Make_Unique(Args&&... args){
+    return Unique_Ptr<T>(new T(forward<Args>(args)...));
+}
 
 class test
 {
 private:
     string str;
 public:
-    void tester(string input);
-    void testing();
+    void test1(string strn);
+    void test2();
 };
 
-void test::tester(string input )
-{
-    this->str = input;
-    cout<<this->str<< " is the string\n";
-}
-void test::testing()
-{
-    cout<<"Testing called\n";
+void test::test1(string strn){
+    this->str = strn;
+    cout<< this->str <<" test1\n";
 }
 
-void do_test(test*t){
-    // t->tester("tester");
-    cout<< "doing a test\n";
-    delete(t);
+void test::test2(){
+    cout<<" test2\n";
+}
+
+Unique_Ptr<test> do_test(Unique_Ptr<test> t){
+    t->test1("yoyoyo");
+    cout<<t.get()<<" \n";
+    return t;
 }
 
 int main(){
+
+    // This thing segfaults
+
     // test*tess = new test();
-    // tess->tester("stringent");
-    
+    // tess->test1("stringent");
     // do_test(tess);
-
-    // tess->tester("string");
+    // tess->test1("string");
+    // tess->test2();
     
-    Unique_Ptr<test> tess = <test>();
+    Unique_Ptr<test> tess = Make_Unique<test>();
+    Unique_Ptr<test> tessy = Make_Unique<test>();
+    tess->test1("stringent");
+    cout<<tess.get()<<" \n";
+    tess = do_test(move(tess));
+    tess->test1("ugrjf");
+    tess->test2();
+    cout<<tess.get()<<" \n";
+    
 
-    tess->testing();
+    // tessy = tess; // Fails to compile
+
 
     return 0;
 }
