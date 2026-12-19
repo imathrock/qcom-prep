@@ -1,8 +1,7 @@
 #include<iostream>
+#include<memory>
+
 using namespace std;
-/*
-I believe this thing will also follow the rule of 5. 
-*/
 template <typename T>
 class Vector
 {
@@ -10,30 +9,55 @@ private:
     T*arr;
     size_t _size;
     size_t _capacity;
+
+    void destroy_and_free() noexcept {
+        destroy(arr,arr+_size);
+        operator delete(arr);
+    }
+
+    void reserve(size_t new_cap){
+        T*new_arr = new T[new_cap];
+        new_arr = static_cast<T*>(::operator new(new_cap*sizeof(T)));
+        for (size_t i = 0; i < _size; i++){ new_arr[i] = move_if_noexcept(arr[i]); }
+        destroy_and_free();
+        arr = new_arr;
+    }
+
 public:
     // Constructor
-    Vector() :_size(0), _capacity(1) { arr = new T[_capacity](); };
+    Vector(){
+        arr = nullptr;
+        _size = 0; _capacity = 0;
+    };
 
     // Copy constructors
-    Vector<T>(const Vector<T>& other) : _size(other._size), _capacity(other._capacity) {
-        arr = new T[_capacity]();
-        for (size_t i = 0; i < other._size; i++){ arr[i] = other.arr[i]; }
+    Vector(const Vector& other) : _capacity(other._capacity) {
+        if(_capacity == 0){ arr = nullptr; return;}
+        arr = static_cast<T*>(::operator new(_capacity*sizeof(T)));
+        try{
+            for (; _size < other._size; ++_size){ new (arr+_size) T(other.arr[_size]); }  
+        }
+        catch(...){
+            for (size_t i = 0; i < _size; ++i){ destroy_at(arr+i); }   
+            operator delete(arr);
+            throw;
+        }
     };
-    Vector<T>& operator=(const Vector<T>& other){
-        if (&other==this){ return *this;}
-        delete[] arr;
-        arr = new T[other._capacity]();
-        _size = other._size; _capacity = other._capacity;
-        for (size_t i = 0; i < other._size; i++){ arr[i] = other.arr[i]; }
+    // copy assignment operator. 
+    Vector& operator=(const Vector& other){
+        if (&other!=this){
+            Vector temp(other);
+            swap(temp);
+        }
         return *this;
     };
     
     // Move constructors
-    Vector<T>(Vector<T>&& other) noexcept: arr(other.arr), _size(other._size), _capacity(other._capacity) {
+    Vector(Vector&& other) noexcept: arr(other.arr), _size(other._size), _capacity(other._capacity) {
         other.arr = nullptr;
         other._size=0; other._capacity=0;
     };
-    Vector<T>& operator=(Vector<T>&& other) noexcept {
+    Vector& operator=(Vector&& other) noexcept {
         if (&other==this){ return *this; }
         delete[] arr;
         arr = other.arr;
@@ -53,34 +77,16 @@ public:
 
     size_t size() { return this->_size; };
 
-    // size_t max_size() { return this->_capacity; };
-
     size_t capacity() { return this->_capacity; };
 
-    void clear() { for (size_t i = 0; i < _size; i++){ arr[i] = 0; } };
-
-    void insert(size_t pos ,T t) { 
-        if(_size < pos) arr[pos] = t; _size++;
-        else{
-            if()
-            for (size_t i = _size; i > pos; i--){
-                arr[i+1] = arr[i];
-            }
-        }
-        arr[pos] = t;  
-    };
-
-    void insert_range(){
-
-    };
-
     void push_back(T t) {
+        if(_capacity == 0) {
+            _capacity++;
+            reserve(_capacity);
+        }
         if(_size == _capacity){
             _capacity *= 2;
-            T*new_arr = new T[_capacity];
-            for (size_t i = 0; i < _size; i++){ new_arr[i] = arr[i]; }
-            delete[] arr;
-            arr = new_arr;
+            reserve(_capacity);
         }
         arr[_size++] = t;
     };
@@ -89,8 +95,6 @@ public:
         if(_size == 0){ return; }
         _size--;
     };    
-
-    void swap();
 
     void resize( size_t count ) {
         if(count < _size){ 
@@ -104,26 +108,18 @@ public:
             }
         }
         if(count >= _capacity){
-            T*new_arr = new T[2*count]();
-            for (size_t i = 0; i < _size; i++){
-                new_arr[i] = arr[i];
-            }
-            delete[] arr;
-            arr = new_arr;
+            reserve(2*count);
             _capacity = 2*count; _size = count;
         }
-    };
-
-    T& front() {
-
-    };
-    T& back() {
-         
     };
 
     ~Vector(){ delete[] arr; };
 };
 
 int main(){
+
     return 0;
 }
+
+/*
+*/
