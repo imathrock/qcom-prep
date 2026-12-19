@@ -1,4 +1,5 @@
 #include<iostream>
+#include<memory>
 using namespace std;
 
 /*
@@ -12,29 +13,35 @@ using namespace std;
  So in a move constructor I would set the other pointer to null and set the current one to the other
  For a move assignment 
 */
-template <typename T>
+template <typename T, typename Deleter = default_delete<T>>
 class Unique_Ptr
 {
 private:
     T*ptr;
+    Deleter deleter_{};
 public:
 
     // Constructor
     Unique_Ptr() : ptr(nullptr) {};
     Unique_Ptr(T*p) : ptr(p) {};
+    Unique_Ptr(T*p, Deleter deleter) : ptr(p), deleter_(deleter) {};
 
     // Copy constructors
     Unique_Ptr(const Unique_Ptr& other) = delete;
     Unique_Ptr& operator=(const Unique_Ptr& other) = delete;
 
     // Move constructors
-    Unique_Ptr(Unique_Ptr&& other) noexcept: ptr(other.ptr) 
-    { cout<<"move constructor\n"; other.ptr = nullptr; };
+    Unique_Ptr(Unique_Ptr&& other) noexcept: ptr(other.ptr) { 
+        cout<<"move constructor\n"; 
+        deleter_ = move(other.deleter_);
+        other.ptr = nullptr; 
+    };
     Unique_Ptr& operator=(Unique_Ptr&& other) noexcept {
         cout<<"move assignemnt\n";
         if(other.ptr != ptr){
-            delete ptr;
+            deleter_(ptr);
             ptr = other.ptr;
+            deleter_ = move(other.deleter_);
             other.ptr = nullptr;
         }
         return *this;
@@ -45,11 +52,28 @@ public:
 
     ~Unique_Ptr(){
         cout<<"deleter called\n";
-        delete ptr;
+        deleter_(ptr);
+    };
+
+    void reset() noexcept {
+        cout<<"reset no arg called\n";
+        deleter_(ptr);
+        ptr = nullptr;
+    };
+
+    void reset(T*p) noexcept {
+        cout<<"reset called\n";
+        T*pp = ptr;
+        ptr = p;
+        if(pp != nullptr){
+            deleter_(pp);
+        }
     };
 
     // The get function is apparently needed to just return the stored raw pointer
     T* get() const noexcept {return ptr;};
+
+
 };
 
 template <typename T, typename... Args>
@@ -99,6 +123,9 @@ int main(){
     tess->test1("ugrjf");
     tess->test2();
     cout<<tess.get()<<" \n";
+
+    cout<< sizeof(Unique_Ptr<int>) << " \n";
+    cout<< sizeof(unique_ptr<int>) << " \n";
     
 
     // tessy = tess; // Fails to compile
