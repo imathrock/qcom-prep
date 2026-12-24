@@ -4,11 +4,14 @@
 #include<stdlib.h>
 #include<unistd.h>
 #include<time.h>
+#include<stdbool.h>
 
-#define NUM_THREADS 4
+#define NUM_THREADS 8
 
 pthread_mutex_t mutexQ = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t condQ = PTHREAD_COND_INITIALIZER;
+
+bool exitt = false;
 
 typedef struct task{
     int a, b;
@@ -25,10 +28,13 @@ void executeTask(task* task){
 
 void* startThread(void* args){
     while(1){
-        int found = 0;
         pthread_mutex_lock(&mutexQ);
-        while (taskcount == 0){
+        while (taskcount == 0 && !exitt){
             pthread_cond_wait(&condQ,&mutexQ);
+        }
+        if(taskcount == 0 && exitt){
+            pthread_mutex_unlock(&mutexQ);
+            break;
         }
         task tk = taskQ[0];
         for(size_t i = 0; i < taskcount-1; i++){
@@ -57,11 +63,16 @@ int main(int argc, char* argv[]){
     }
 
     srand(time(NULL));
-    for (size_t i = 0; i < 100000; i++){
+    for (size_t i = 0; i < 256; i++){
         task t ={ .a = rand()%100, .b = rand()%100, };
         submitTask(t);
     }
     
+    pthread_mutex_lock(&mutexQ);
+    exitt = true;
+    pthread_mutex_unlock(&mutexQ);
+    pthread_cond_broadcast(&condQ);
+
 
     for (size_t i = 0; i < NUM_THREADS; i++){
         pthread_join(threads[i],NULL);
