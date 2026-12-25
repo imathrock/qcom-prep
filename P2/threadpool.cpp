@@ -7,6 +7,11 @@
 #include<atomic>
 #include<queue>
 #include<optional>
+#include<functional>
+#include<type_traits>
+#include<future>
+
+#define NUM_THREADS 4
 
 template <typename T>
 class BlockingQueue{
@@ -59,41 +64,54 @@ public:
 
 };
 
-void producer(BlockingQueue<int>* bq){
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    int num = rand()%100;
-    bq->push(num);
-    std::cout<< "pushed\n"; //<< num << "\n";
+
+class threadpool
+{
+private:
+    int numthreads;
+    BlockingQueue<std::function<void()>> BQ;
+    std::vector<std::thread> threads;
+
+    void worker(){
+        auto func = BQ.pop();
+        while (func!=std::nullopt){
+            func.value()();
+            func = BQ.pop();
+        }
+    };
+public:
+    threadpool(int N) : numthreads(N) {
+        for (size_t i = 0; i < numthreads; i++){
+            threads.push_back(std::thread([this] {worker();}));
+        }
+    };
+
+    template <typename F>
+    void submit(F f){
+        BQ.push(f);
+    };
+
+    ~threadpool(){        
+        BQ.close();
+        for (size_t i = 0; i < numthreads; i++){ threads[i].join(); }
+    };
+};
+
+void test(){
+    int x = rand();
+    std::this_thread::sleep_for(std::chrono::nanoseconds(x));
+    std::cout<<std::this_thread::get_id()<<"\n";
 }
 
-void consumer(BlockingQueue<int>* bq){
-    std::optional<int> num = bq->pop();
-    std::cout<< "pop";// << (num.has_value() ? num.value() : -1) << "\n";
-}
 
 int main(){
 
-    BlockingQueue<int> bq;
+    threadpool threads(NUM_THREADS);
 
-    std::vector<std::thread> prod;
-    std::vector<std::thread> cons;
+    for (size_t i = 0; i < 16; i++){
+        threads.submit(&test);
+    }
 
-    // Producer threads
-    for (int i = 0; i < 100; i++){
-        prod.push_back(std::thread(&producer, &bq));
-    }
-    // consumer threads
-    for (int i = 0; i < 100; i++){
-        cons.push_back(std::thread(&consumer, &bq));
-    }
-    
-    // bq.close();
-    // std::cout<<bq.pop().value();
 
-    for (size_t i = 0; i < 100; i++){
-        prod[i].join();
-        cons[i].join();
-    }
-    
     return 0;
 }
