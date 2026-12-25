@@ -11,7 +11,7 @@
 #include<type_traits>
 #include<future>
 
-#define NUM_THREADS 4
+#define NUM_THREADS 128
 
 template <typename T>
 class BlockingQueue{
@@ -87,8 +87,11 @@ public:
     };
 
     template <typename F>
-    void submit(F f){
-        BQ.push(f);
+    std::future<int> submit(F f){
+        auto task = std::make_shared<std::packaged_task<int()>>(f);
+        std::future<int> res = task->get_future();
+        BQ.push([task]{(*task)();});
+        return res;
     };
 
     ~threadpool(){        
@@ -97,10 +100,11 @@ public:
     };
 };
 
-void test(){
+int test(){
     int x = rand();
     std::this_thread::sleep_for(std::chrono::nanoseconds(x));
     std::cout<<std::this_thread::get_id()<<"\n";
+    return 0;
 }
 
 
@@ -108,7 +112,7 @@ int main(){
 
     threadpool threads(NUM_THREADS);
 
-    for (size_t i = 0; i < 16; i++){
+    for (size_t i = 0; i < 128; i++){
         threads.submit(&test);
     }
 
